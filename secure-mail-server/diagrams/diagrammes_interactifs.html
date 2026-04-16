@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagrammes Interactifs - SECURE MAIL SERVER</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #0d1117;
+            color: #c9d1d9;
+        }
+        header {
+            background-color: #161b22;
+            padding: 20px 40px;
+            border-bottom: 1px solid #30363d;
+            text-align: center;
+        }
+        h1 {
+            margin: 0;
+            color: #58a6ff;
+        }
+        .container {
+            max-width: 1300px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            background-color: #21262d;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover {
+            background-color: #30363d;
+        }
+        .tab-btn.active {
+            background-color: #1f6feb;
+            color: white;
+            border-color: #1f6feb;
+        }
+        
+        /* 
+           CORRECTION DU BUG DE "DISPLAY: NONE" 
+           Graphiques dans des onglets cachés crashent car leur taille est 0.
+           Ici, on les positionne hors de l'écran pendant le rendu pour contourner !
+        */
+        .diagram-container {
+            position: absolute;
+            left: -9999px;
+            top: -9999px;
+            visibility: hidden;
+            background-color: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .diagram-container.active {
+            position: relative;
+            left: 0;
+            top: 0;
+            visibility: visible;
+        }
+        
+        .mermaid {
+            display: flex;
+            justify-content: center;
+        }
+        p.help-text {
+            text-align: center;
+            color: #8b949e;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🏛️ Architecture Interactive : Serveur Mail Sécurisé (MFA)</h1>
+    </header>
+
+    <div class="container">
+        <p class="help-text">Cliquez sur les onglets pour explorer les différents aspects de l'architecture. Le rendu a été sécurisé pur tous les graphes.</p>
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('tab1')">1. Flux Fonctionnel</button>
+            <button class="tab-btn" onclick="showTab('tab2')">2. Architecture Technique</button>
+            <button class="tab-btn" onclick="showTab('tab3')">3. Séquence MFA / PAM</button>
+            <button class="tab-btn" onclick="showTab('tab4')">4. Flux de Messagerie</button>
+        </div>
+
+        <!-- DIAGRAMME 1 -->
+        <div id="tab1" class="diagram-container active">
+            <h2 style="text-align:center; color: #58a6ff;">Diagramme 1 : Flux Fonctionnel Global</h2>
+            <div class="mermaid">
+%%{init: {'theme': 'dark'}}%%
+graph TD
+    B[Navigateur HTTPS] -->|Requete Web| F[Firewall]
+    TB[Thunderbird IMAP/SMTP] -->|Flux Mail| F
+    SSH[Client SSH] -->|Port 22| F
+
+    F --> N[NGINX Proxy]
+    F --> P[Postfix SMTP]
+    F --> S[SSHD PAM]
+
+    N --> R[Roundcube Webmail]
+    P --> D[Dovecot IMAP]
+
+    R --> AUTH{Acces Web}
+    D --> AUTH
+    S --> SECPAM{Acces SSH}
+
+    AUTH --> STEP1[1. Mot de passe]
+    STEP1 --> STEP2[2. Code TOTP]
+
+    SECPAM --> PAM1[pam_unix.so]
+    PAM1 --> PAM2[pam_google_auth]
+
+    STEP2 -.-> ACCESS((ACCES AUTORISE))
+    PAM2 -.-> ACCESS
+            </div>
+        </div>
+
+        <!-- DIAGRAMME 2 -->
+        <div id="tab2" class="diagram-container">
+            <h2 style="text-align:center; color: #58a6ff;">Diagramme 2 : Architecture Technique Détaillée</h2>
+            <div class="mermaid">
+%%{init: {'theme': 'dark'}}%%
+graph TD
+    subgraph EXTERNES [Clients Externes]
+        B[Navigateur]
+        TB[Thunderbird]
+        SSHClient[SSH Client]
+    end
+
+    subgraph ROCKY [Rocky Linux 10 VM]
+        Z[Firewalld Zone mailserver]
+
+        NG[NGINX TLS]
+        PHP[PHP-FPM]
+        RC[Roundcube]
+
+        PF[Postfix SMTP]
+        DV[Dovecot IMAP]
+        MD[(Maildir Storage)]
+
+        PAM[Linux PAM Stack]
+        TOTP[Secret Google Auth]
+
+        F2B[Fail2ban]
+        SE[SELinux Enforcing]
+        SSHD[SSHD Config]
+    end
+
+    EXTERNES --> Z
+
+    Z --> F2B
+    Z --> SE
+    
+    Z --> NG
+    NG --> PHP
+    PHP --> RC
+    
+    Z --> PF
+    RC --> DV
+    PF --> DV
+    DV --> MD
+
+    Z --> SSHD
+    SSHD --> PAM
+    DV --> PAM
+    PAM --> TOTP
+            </div>
+        </div>
+
+        <!-- DIAGRAMME 3 -->
+        <div id="tab3" class="diagram-container">
+            <h2 style="text-align:center; color: #58a6ff;">Diagramme 3 : Séquence d'Authentification MFA (PAM)</h2>
+            <div class="mermaid">
+%%{init: {'theme': 'dark'}}%%
+sequenceDiagram
+    participant C as Client
+    participant S as Serveur Rocky
+    participant P as Module PAM
+
+    C->>S: 1. Demande connexion
+    S->>P: Declenchement PAM
+    S-->>C: 2. Prompt Password
+    C->>S: 3. Saisie du mot de passe
+    S->>P: Appel pam_unix.so
+    P-->>S: Succes Mot de passe OK
+    
+    S-->>C: 4. Prompt Verification code
+    C->>S: 5. Saisie Code TOTP
+    S->>P: Appel pam_google_authenticator
+    P-->>S: Succes Code valide
+    
+    S-->>C: 6. Acces Accorde
+            </div>
+        </div>
+
+        <!-- DIAGRAMME 4 -->
+        <div id="tab4" class="diagram-container">
+            <h2 style="text-align:center; color: #58a6ff;">Diagramme 4 : Flux de distribution du courriel (MTA/MDA)</h2>
+            <div class="mermaid">
+%%{init: {'theme': 'dark'}}%%
+graph LR
+    subgraph ENVOI [Emission Email]
+        A[Expediteur] -->|Submission 587| P[Postfix smtpd]
+        P -->|Routage Local LMTP| D[Dovecot LMTP]
+        D -->|Filtre Sieve| MD[(Maildir)]
+    end
+
+    subgraph RECEPTION [Lecture Email]
+        B[Destinataire] -->|IMAPS 993| D2[Dovecot IMAP]
+        D2 -->|Auth PAM MFA| MD
+    end
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        mermaid.initialize({ 
+            startOnLoad: true,
+            fontFamily: 'Segoe UI, sans-serif'
+        });
+
+        function showTab(tabId) {
+            document.querySelectorAll('.diagram-container').forEach(el => {
+                el.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('active');
+            });
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+    </script>
+</body>
+</html>
